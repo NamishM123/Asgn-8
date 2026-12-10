@@ -538,3 +538,117 @@ cat("Interpreter tests passed!\n")
 # The interp cases are written and tested for numbers, strings, identifiers, 
 # conditionals, closures, and closure application. Primitive application calls 
 # a helper that still needs to be implemented.”
+
+                 "<=" = 2L, "substring" = 3L, "strlen" = 1L,
+                 "equal?" = 2L, "error" = 1L)
+
+    if (!(name %in% names(arities))) {
+        stop(paste("DRMG: unknown primitive", name))
+    }
+    if (length(args) != arities[[name]]) {
+        stop(paste("DRMG: primitive", name, "expected", arities[[name]],
+                   "arguments, got", length(args)))
+    }
+
+    if (name %in% c("+", "-", "*", "/", "<=")) {
+        if (args[[1]]$type != "NumV" || args[[2]]$type != "NumV") {
+            stop(paste("DRMG:", name, "requires two numbers"))
+        }
+        a <- args[[1]]$value
+        b <- args[[2]]$value
+        if (name == "+") {
+            return(NumV(a + b))
+        }
+        if (name == "-") {
+            return(NumV(a - b))
+        }
+        if (name == "*") {
+            return(NumV(a * b))
+        }
+        if (name == "/") {
+            if (b == 0) {
+                stop("DRMG: division by zero")
+            }
+            return(NumV(a / b))
+        }
+        return(BoolV(a <= b))
+    }
+
+    if (name == "strlen") {
+        if (args[[1]]$type != "StringV") {
+            stop("DRMG: strlen requires a string")
+        }
+        return(NumV(as.numeric(nchar(args[[1]]$str, type = "chars"))))
+    }
+
+    if (name == "substring") {
+        if (args[[1]]$type != "StringV" ||
+            args[[2]]$type != "NumV" || args[[3]]$type != "NumV") {
+            stop("DRMG: substring requires a string and two numbers")
+        }
+        text <- args[[1]]$str
+        start <- args[[2]]$value
+        end <- args[[3]]$value
+        valid_index <- function(index) {
+            length(index) == 1L && is.finite(index) &&
+                index >= 0 && index == floor(index)
+        }
+        if (!valid_index(start) || !valid_index(end)) {
+            stop("DRMG: substring indices must be nonnegative integers")
+        }
+        if (start > end || end > nchar(text, type = "chars")) {
+            stop("DRMG: substring indices are out of range")
+        }
+        if (start == end) {
+            return(StringV(""))
+        }
+        # Translate zero-based, end-exclusive indices into R indices.
+        return(StringV(substr(text, start + 1, end)))
+    }
+
+    if (name == "equal?") {
+        a <- args[[1]]
+        b <- args[[2]]
+        if (a$type != b$type) {
+            return(BoolV(FALSE))
+        }
+        if (a$type == "NumV") {
+            return(BoolV(a$value == b$value))
+        }
+        if (a$type == "BoolV") {
+            return(BoolV(a$bool == b$bool))
+        }
+        if (a$type == "StringV") {
+            return(BoolV(a$str == b$str))
+        }
+        return(BoolV(FALSE))
+    }
+
+    if (name == "error") {
+        value <- args[[1]]
+        text <- switch(
+            value$type,
+            NumV = as.character(value$value),
+            BoolV = if (value$bool) "true" else "false",
+            StringV = encodeString(value$str, quote = "\""),
+            ClosureV = "#<procedure>",
+            PrimOpV = "#<primop>"
+        )
+        stop(paste("DRMG: user-error", text))
+    }
+}
+
+# Starting environment for Assignment 4 programs.
+top_env <- list(
+    Binding("+", PrimOpV("+", 2)),
+    Binding("-", PrimOpV("-", 2)),
+    Binding("*", PrimOpV("*", 2)),
+    Binding("/", PrimOpV("/", 2)),
+    Binding("<=", PrimOpV("<=", 2)),
+    Binding("substring", PrimOpV("substring", 3)),
+    Binding("strlen", PrimOpV("strlen", 1)),
+    Binding("equal?", PrimOpV("equal?", 2)),
+    Binding("error", PrimOpV("error", 1)),
+    Binding("true", BoolV(TRUE)),
+    Binding("false", BoolV(FALSE))
+)
