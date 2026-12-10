@@ -661,3 +661,324 @@ stopifnot(
 )
 
 cat("Primitive test passed!\n")
+
+#Primitive tests
+
+#Subtraction
+stopifnot(
+    identical(
+        interp(AppC(IdC("-"), list(NumC(8), NumC(3))), top_env),
+        NumV(5)
+    )
+)
+
+#Multiplication
+stopifnot(
+    identical(
+        interp(AppC(IdC("*"), list(NumC(4), NumC(3))), top_env),
+        NumV(12)
+    )
+)
+
+#Division
+stopifnot(
+    identical(
+        interp(AppC(IdC("/"), list(NumC(8), NumC(2))), top_env),
+        NumV(4)
+    )
+)
+
+#Less than or equal: true
+stopifnot(
+    identical(
+        interp(AppC(IdC("<="), list(NumC(3), NumC(4))), top_env),
+        BoolV(TRUE)
+    )
+)
+
+#Less than or equal: false
+stopifnot(
+    identical(
+        interp(AppC(IdC("<="), list(NumC(5), NumC(4))), top_env),
+        BoolV(FALSE)
+    )
+)
+
+#String length
+stopifnot(
+    identical(
+        interp(AppC(IdC("strlen"), list(StrC("hello"))), top_env),
+        NumV(5)
+    )
+)
+
+#Empty string length
+stopifnot(
+    identical(
+        interp(AppC(IdC("strlen"), list(StrC(""))), top_env),
+        NumV(0)
+    )
+)
+
+#Substring: start is included, end is excluded
+stopifnot(
+    identical(
+        interp(
+            AppC(IdC("substring"), list(StrC("hello"), NumC(1), NumC(4))),
+            top_env
+        ),
+        StringV("ell")
+    )
+)
+
+#Substring: equal indices produce an empty string
+stopifnot(
+    identical(
+        interp(
+            AppC(IdC("substring"), list(StrC("hello"), NumC(2), NumC(2))),
+            top_env
+        ),
+        StringV("")
+    )
+)
+
+#Equal numbers
+stopifnot(
+    identical(
+        interp(AppC(IdC("equal?"), list(NumC(5), NumC(5))), top_env),
+        BoolV(TRUE)
+    )
+)
+
+#Different numbers
+stopifnot(
+    identical(
+        interp(AppC(IdC("equal?"), list(NumC(5), NumC(6))), top_env),
+        BoolV(FALSE)
+    )
+)
+
+#Equal strings
+stopifnot(
+    identical(
+        interp(AppC(IdC("equal?"), list(StrC("hi"), StrC("hi"))), top_env),
+        BoolV(TRUE)
+    )
+)
+
+#Different strings
+stopifnot(
+    identical(
+        interp(AppC(IdC("equal?"), list(StrC("hi"), StrC("bye"))), top_env),
+        BoolV(FALSE)
+    )
+)
+
+#Equal booleans
+stopifnot(
+    identical(
+        interp(AppC(IdC("equal?"), list(IdC("true"), IdC("true"))), top_env),
+        BoolV(TRUE)
+    )
+)
+
+#Different booleans
+stopifnot(
+    identical(
+        interp(AppC(IdC("equal?"), list(IdC("true"), IdC("false"))), top_env),
+        BoolV(FALSE)
+    )
+)
+
+#Different value types are not equal
+stopifnot(
+    identical(
+        interp(AppC(IdC("equal?"), list(NumC(5), StrC("5"))), top_env),
+        BoolV(FALSE)
+    )
+)
+
+#Primitive operators are not equal, even to themselves
+stopifnot(
+    identical(
+        interp(AppC(IdC("equal?"), list(IdC("+"), IdC("+"))), top_env),
+        BoolV(FALSE)
+    )
+)
+
+#Closures are not equal, even when they come from the same binding
+closure_env <- c(
+    list(Binding("f", interp(LamC(c("x"), IdC("x")), top_env))),
+    top_env
+)
+
+stopifnot(
+    identical(
+        interp(AppC(IdC("equal?"), list(IdC("f"), IdC("f"))), closure_env),
+        BoolV(FALSE)
+    )
+)
+
+
+#Error test helper
+
+#Returns TRUE when evaluating expr signals an error containing expected.
+check_error <- function(expr, expected)
+    {
+        tryCatch(
+            {
+                force(expr)
+                FALSE
+            },
+            error = function(err)
+            {
+                grepl(expected, conditionMessage(err), fixed = TRUE)
+            }
+        )
+    }
+
+
+#Primitive error tests
+
+#Division by zero
+stopifnot(
+    check_error(
+        interp(AppC(IdC("/"), list(NumC(5), NumC(0))), top_env),
+        "DRMG: division by zero"
+    )
+)
+
+#Arithmetic with a string
+stopifnot(
+    check_error(
+        interp(AppC(IdC("+"), list(NumC(1), StrC("hello"))), top_env),
+        "requires two numbers"
+    )
+)
+
+#String length with a number
+stopifnot(
+    check_error(
+        interp(AppC(IdC("strlen"), list(NumC(5))), top_env),
+        "strlen requires a string"
+    )
+)
+
+#Substring with the wrong type
+stopifnot(
+    check_error(
+        interp(
+            AppC(IdC("substring"), list(NumC(5), NumC(0), NumC(1))),
+            top_env
+        ),
+        "substring requires a string and two numbers"
+    )
+)
+
+#Substring with a negative index
+stopifnot(
+    check_error(
+        interp(
+            AppC(IdC("substring"), list(StrC("hello"), NumC(-1), NumC(2))),
+            top_env
+        ),
+        "substring indices must be nonnegative integers"
+    )
+)
+
+#Substring with a decimal index
+stopifnot(
+    check_error(
+        interp(
+            AppC(IdC("substring"), list(StrC("hello"), NumC(1.5), NumC(2))),
+            top_env
+        ),
+        "substring indices must be nonnegative integers"
+    )
+)
+
+#Substring with an end index beyond the string
+stopifnot(
+    check_error(
+        interp(
+            AppC(IdC("substring"), list(StrC("hello"), NumC(0), NumC(6))),
+            top_env
+        ),
+        "substring indices are out of range"
+    )
+)
+
+#Substring with the end before the start
+stopifnot(
+    check_error(
+        interp(
+            AppC(IdC("substring"), list(StrC("hello"), NumC(4), NumC(2))),
+            top_env
+        ),
+        "substring indices are out of range"
+    )
+)
+
+#User error
+stopifnot(
+    check_error(
+        interp(AppC(IdC("error"), list(StrC("problem"))), top_env),
+        'DRMG: user-error "problem"'
+    )
+)
+
+
+#Interpreter error tests
+
+#If test must be a boolean
+stopifnot(
+    check_error(
+        interp(IfC(NumC(1), NumC(2), NumC(3)), top_env),
+        "DRMG: if test must be boolean"
+    )
+)
+
+#A number cannot be applied as a function
+stopifnot(
+    check_error(
+        interp(AppC(NumC(5), list()), top_env),
+        "DRMG: attempted to apply a non-function value"
+    )
+)
+
+#Closure with too few arguments
+stopifnot(
+    check_error(
+        interp(AppC(LamC(c("x"), IdC("x")), list()), top_env),
+        "DRMG: function expected 1 arguments, got 0"
+    )
+)
+
+#Closure with too many arguments
+stopifnot(
+    check_error(
+        interp(
+            AppC(LamC(c("x"), IdC("x")), list(NumC(1), NumC(2))),
+            top_env
+        ),
+        "DRMG: function expected 1 arguments, got 2"
+    )
+)
+
+#Primitive with the wrong number of arguments
+stopifnot(
+    check_error(
+        interp(AppC(IdC("+"), list(NumC(1))), top_env),
+        "DRMG: primitive + expected 2 arguments, got 1"
+    )
+)
+
+#Unbound identifier through interp
+stopifnot(
+    check_error(
+        interp(IdC("missing"), top_env),
+        "DRMG : unbound identifier: missing"
+    )
+)
+
+cat("Primitive and interpreter error tests passed!\n")
