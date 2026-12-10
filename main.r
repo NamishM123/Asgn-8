@@ -535,10 +535,9 @@ stopifnot(
 cat("Interpreter tests passed!\n")
 
 
-# The interp cases are written and tested for numbers, strings, identifiers, 
-# conditionals, closures, and closure application. Primitive application calls 
-# a helper that still needs to be implemented.”
-
+# Primitive operations
+apply_primitive <- function(name, args) {
+    arities <- c("+" = 2L, "-" = 2L, "*" = 2L, "/" = 2L,
                  "<=" = 2L, "substring" = 3L, "strlen" = 1L,
                  "equal?" = 2L, "error" = 1L)
 
