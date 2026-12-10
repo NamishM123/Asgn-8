@@ -291,3 +291,250 @@ missing_error <- tryCatch(
 stopifnot(
     grepl("DRMG : unbound identifier: missing", missing_error, fixed = TRUE)
 )
+
+
+#INTERP
+
+# ; Evaluates an expression in an environment using eager application.
+# (: interp (ExprC Env -> Value))
+# (define (interp expression env)
+#   (match expression
+#     [(NumC n) (NumV n)]
+#     [(StrC text) (StringV text)]
+#     [(IdC name) (lookup-env name env)]
+#     [(IfC test then else)
+#      (match (interp test env)
+#        [(BoolV #t) (interp then env)]
+#        [(BoolV #f) (interp else env)]
+#        [other
+#         (error 'interp
+#                (format "DRMG if test must be boolean, got ~a"
+#                        (serialize other)))])]
+#     [(LamC params body)
+#      (ClosureV params body env)]
+#     [(AppC fun args)
+#      (define function-value (interp fun env))
+#      (define argument-values
+#        (map (λ ([argument : ExprC]) (interp argument env)) args))
+#      (match function-value
+#        [(ClosureV params body saved-env)
+#         (if (= (length params) (length argument-values))
+#             (interp body (extend-env params argument-values saved-env))
+#             (error 'interp
+#                    (format "DRMG function expected ~a arguments, got ~a"
+#                            (length params)
+#                            (length argument-values))))]
+#        [(PrimOpV name arity)
+#         (if (= arity (length argument-values))
+#             (apply-primitive name argument-values)
+#             (error 'interp
+#                    (format "DRMG primitive ~a expected ~a arguments, got ~a"
+#                            name arity (length argument-values))))]
+#        [_ (error 'interp
+#                  (format "DRMG attempted to apply non-function value ~a"
+#                          (serialize function-value)))])]))
+
+interp <- function(expression, env)
+    {
+        if (expression$type == "NumC")
+        {
+            return(NumV(expression$value))
+        }
+        
+        else if (expression$type == "StrC")
+        {
+            return(StringV(expression$string))
+        }
+        
+        else if (expression$type == "IdC")
+        {
+            return(lookup(expression$identifier, env))
+        }
+
+        else if (expression$type == "IfC")
+        {
+            test_value <- interp(expression$test, env)
+
+            if (test_value$type != "BoolV")
+            {
+                stop("DRMG: if test must be boolean")
+            }
+
+            if (test_value$bool)
+            {
+                return(interp(expression$then_branch, env))
+            }
+            
+            else
+            {
+                return(interp(expression$else_branch, env))
+            }
+        }    
+
+        else if (expression$type == "LamC")
+        {
+            return(ClosureV(
+                expression$params,
+                expression$body,
+                env
+            ))
+        }
+
+        #Evaluate and apply function to args
+
+        else if (expression$type == "AppC")
+        {
+            #eval func expression
+            function_value <- interp(expression$fun, env)
+
+            #eval every arg
+
+            argument_values <- lapply(
+                expression$args,
+                function(argument) interp(argument, env)
+            )
+
+            if (function_value$type == "ClosureV")
+            {
+                params <- function_value$params
+
+                if (length(params) != length(argument_values))
+                {
+                    stop(paste(
+                        "DRMG: function expected",
+                        length(params),
+                        "arguments, got",
+                        length(argument_values)
+                    ))
+                }
+
+                new_env <- function_value$env
+
+                #add each param and arg val as a binding
+
+                for (i in seq_along(params))
+                {
+                    new_binding <- Binding(params[[i]], argument_values[[i]])
+                    new_env <- c(list(new_binding), new_env)
+                }
+                
+                #eval function body in extended env
+
+                return(interp(function_value$body, new_env))
+            }
+
+            #apply primopv
+
+            else if (function_value$type == "PrimOpV")
+            {
+                if (function_value$arity != length(argument_values))
+                {
+                    stop(paste(
+                        "DRMG: primitive",
+                        function_value$name,
+                        "expected",
+                        function_value$arity,
+                        "arguments, got",
+                        length(argument_values)
+                    ))
+                }
+
+                return(apply_primitive(
+                    function_value$name,
+                    argument_values
+                ))
+            }
+
+            else
+            {
+                stop("DRMG: attempted to apply a non-function value")
+            }
+        }
+
+        else
+        {
+            stop(paste("DRMG : unsupported expression type", expression$type))
+        }
+    }
+
+#number expression evaluates to a number value.
+stopifnot(
+    identical(interp(NumC(5), list()), NumV(5))
+)
+
+#string expression evaluates to a string value.
+stopifnot(
+    identical(interp(StrC("hello"), list()), StringV("hello"))
+)
+
+#identifier evaluates to the value stored in the environment.
+stopifnot(
+    identical(interp(IdC("x"), example_env), NumV(5))
+)
+
+stopifnot(
+    identical(interp(IdC("msg"), example_env), StringV("hello"))
+)
+
+# Test a true conditional.
+test_env <- list(
+    Binding("true", BoolV(TRUE)),
+    Binding("false", BoolV(FALSE))
+)
+
+stopifnot(
+    identical(
+        interp(IfC(IdC("true"), NumC(1), NumC(2)), test_env),
+        NumV(1)
+    )
+)
+
+# Test a false conditional.
+stopifnot(
+    identical(
+        interp(IfC(IdC("false"), NumC(1), NumC(2)), test_env),
+        NumV(2)
+    )
+)
+
+# Test that a function expression creates a closure.
+stopifnot(
+    identical(
+        interp(LamC(c("x"), IdC("x")), example_env),
+        ClosureV(c("x"), IdC("x"), example_env)
+    )
+)
+
+# Apply a function that returns its argument: ((% x -> x) 5)
+stopifnot(
+    identical(
+        interp(
+            AppC(LamC(c("x"), IdC("x")), list(NumC(5))),
+            list()
+        ),
+        NumV(5)
+    )
+)
+
+# A closure should use the environment where it was created.
+saved_env <- list(Binding("x", NumV(10)))
+closure <- interp(LamC(c("y"), IdC("x")), saved_env)
+
+caller_env <- list(
+    Binding("x", NumV(20)),
+    Binding("f", closure)
+)
+
+stopifnot(
+    identical(
+        interp(AppC(IdC("f"), list(NumC(5))), caller_env),
+        NumV(10)
+    )
+)
+
+cat("Interpreter tests passed!\n")
+
+
+# The interp cases are written and tested for numbers, strings, identifiers, 
+# conditionals, closures, and closure application. Primitive application calls 
+# a helper that still needs to be implemented.”
