@@ -651,3 +651,13 @@ top_env <- list(
     Binding("true", BoolV(TRUE)),
     Binding("false", BoolV(FALSE))
 )
+
+# Primitive test
+stopifnot(
+    identical(
+        interp(AppC(IdC("+"), list(NumC(1), NumC(2))), top_env),
+        NumV(3)
+    )
+)
+
+cat("Primitive test passed!\n")
