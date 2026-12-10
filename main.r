@@ -199,3 +199,95 @@ stopifnot(
         list(type = "PrimOpV", name = "+", arity = 2)
     )
 )
+
+
+#Binder that connects name to value
+
+Binding <- function(name, value)
+    {
+        list(name = name, value = value)
+    }
+
+#Binding Tests
+
+#x = 5
+
+stopifnot(
+    identical(
+        Binding("x", NumV(5)),
+        list(name = "x", value = NumV(5))
+    )
+)
+
+example_env <- list(
+    Binding("x", NumV(5)),
+    Binding("msg", StringV("hello"))
+)
+
+#Test that example_env contains both bindings
+stopifnot(
+    identical(
+        example_env,
+        list(
+            Binding("x", NumV(5)),
+            Binding("msg", StringV("hello"))
+        )
+    )
+)
+
+lookup <- function(name, env)
+    {
+        for (binding in env)
+        {
+            if (binding$name == name)
+            {
+                return(binding$value)
+            }
+        }
+
+        stop(paste("DRMG : unbound identifier:", name))
+    }
+
+#Lookup test
+
+#find num
+
+stopifnot(
+    identical(
+        lookup("x", example_env), NumV(5)
+    )
+)
+
+#find str
+
+stopifnot(
+    identical(
+        lookup("msg", example_env), StringV("hello")
+    )
+)
+
+#first bind should be win tie-break when name appears twice
+
+shadow_env <- list(
+    Binding("x", NumV(10)),
+    Binding("x", NumV(5))
+)
+
+#test for shadow
+
+stopifnot(
+    identical(
+        lookup("x", shadow_env), NumV(10)
+    )
+)
+
+#Looking up a missing name should produce DRMG error
+
+missing_error <- tryCatch(
+    lookup("missing", example_env),
+    error = function(err) err$message
+)
+
+stopifnot(
+    grepl("DRMG : unbound identifier: missing", missing_error, fixed = TRUE)
+)
