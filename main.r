@@ -95,3 +95,107 @@ stopifnot(
     list(type = "AppC", fun = IdC("+"), args = list(NumC(1), NumC(2)))
     )
 )
+
+# ; These structures represent the values produced by the interpreter.
+# (struct NumV ([n : Real]) #:transparent)
+# (struct BoolV ([b : Boolean]) #:transparent)
+# (struct StringV ([s : String]) #:transparent)
+# (struct ClosureV ([params : (Listof Symbol)]
+#                   [body : ExprC]
+#                   [env : Env]) #:transparent)
+# (struct PrimOpV ([name : Symbol]
+#                  [arity : Natural]) #:transparent)
+
+# (define-type Value (U NumV BoolV StringV ClosureV PrimOpV))
+# (define-type Env (Listof (Pairof Symbol Value)))
+
+NumV <- function(num)
+    {
+        list(type = "NumV", value = num)
+    }
+
+#NumV tests
+
+#5
+stopifnot(
+    identical(
+        NumV(5),
+        list(type = "NumV", value = 5)
+    )
+)
+
+
+BoolV <- function(bool)
+    {
+        list(type = "BoolV", bool = bool)
+    }
+
+#BoolV tests
+
+#true
+
+stopifnot(
+    identical(
+        BoolV(TRUE),
+        list(type = "BoolV", bool = TRUE)
+    )
+)
+
+#false
+stopifnot(
+    identical(
+        BoolV(FALSE),
+        list(type = "BoolV", bool = FALSE)
+    )
+)
+
+StringV <- function(str)
+    {
+        list(type = "StringV", str = str)
+    }
+
+#StringV Tests
+
+#HELlo
+
+stopifnot(
+    identical(
+        StringV("HELlo"),
+        list(type = "StringV", str = "HELlo")
+    )
+)
+
+
+ClosureV <- function(params, body, env)
+    {
+        list(type = "ClosureV", params = params, body = body, env = env)
+    }
+
+
+#ClosV Tests
+
+stopifnot(
+    identical(
+        ClosureV(c("x"), IdC("x"), list()),
+        list(
+            type = "ClosureV",
+            params = c("x"),
+            body = IdC("x"),
+            env = list()
+        )
+    )
+)
+
+PrimOpV <- function(name, arity)
+    {
+        list(type = "PrimOpV", name = name, arity = arity)
+    }
+
+#PrimOpV Tests
+
+stopifnot(
+    identical(
+        PrimOpV("+", 2),
+        list(type = "PrimOpV", name = "+", arity = 2)
+    )
+)
